@@ -294,7 +294,9 @@ def c_arc(ang_deg, off=0.0):
 
 
 def c_radii(t):
-    return 15.0 + 110.0 * (max(0.0, math.sin(math.pi * t)) ** 0.72)
+    base = 7.0 + 118.0 * (max(0.0, math.sin(math.pi * t)) ** 0.70)
+    tip = max(0.0, min(1.0, t / 0.16, (1.0 - t) / 0.16))
+    return base * (tip ** 0.85)
 
 
 def arc_pts(a0, a1, off, n=28):
@@ -340,18 +342,18 @@ def draw_croissant(cv):
     cv.thick_curve(arc_pts(130, 50, -22), 5, (205, 126, 40))
     cv.thick_curve(arc_pts(118, 62, -52, 20), 8, (255, 231, 166))
     cv.thick_curve(arc_pts(112, 68, 18, 20), 6, (255, 224, 138))
-    for a in (132, 120, 108, 96, 84, 72, 60, 48):
+    for a in (131, 120, 109, 98, 87, 76, 65, 54, 43):
         t = (CROIS_A0 - a) / (CROIS_A0 - CROIS_A1)
-        half = c_radii(t) * 0.76
+        half = c_radii(t) * 0.80
         ridge, ridge2 = [], []
         for k in range(9):
             u = -1.0 + 2.0 * k / 8.0
             off = half * u
-            bend = 3.0 * math.sin(math.pi * (u + 1.0) * 0.5)
+            bend = 5.0 * math.sin(math.pi * (u + 1.0) * 0.5)
             ridge.append(c_arc(a + bend, off))
-            ridge2.append(c_arc(a + 2.0 + bend, off))
-        cv.thick_curve(ridge, 8.5, (172, 91, 28))
-        cv.thick_curve(ridge2, 4.0, (255, 208, 105))
+            ridge2.append(c_arc(a + 3.2 + bend, off))
+        cv.thick_curve(ridge, 10.5, (146, 72, 20))
+        cv.thick_curve(ridge2, 5.5, (255, 224, 132))
     for ang, off, rx, ry, rot in [(124, -36, 18, 8, -0.3), (106, -20, 14, 7, -0.2),
                                   (86, 32, 16, 7, -0.1), (66, 24, 10, 5, 0.0)]:
         x, y = c_arc(ang, off)
@@ -359,7 +361,7 @@ def draw_croissant(cv):
     for ang, off, rx, ry in [(100, 58, 14, 6), (78, 52, 11, 5), (56, 38, 9, 4), (140, 38, 8, 4)]:
         x, y = c_arc(ang, off)
         cv.ellipse(x, y, rx, ry, (206, 126, 40))
-    ha = 146.0
+    ha = 138.0
     t = (CROIS_A0 - ha) / (CROIS_A0 - CROIS_A1)
     rb = c_radii(t)
     band = []
@@ -636,12 +638,19 @@ def draw_scene(cv):
     cv.soft_shape(742, 816, 240, 26, (62, 34, 16), 80, 1.8)
     cv.soft_shape(278, 854, 132, 34, (62, 34, 16), 105, 1.8)
     cv.soft_shape(116, 962, 98, 22, (62, 34, 16), 90, 1.8)
-    for px, py, ps, pr in [(58, 880, 12, -0.25), (102, 852, 11, -0.15), (146, 872, 12, -0.22),
-                           (190, 842, 11, -0.12), (232, 864, 10, -0.2)]:
-        draw_pawprint(cv, px, py, ps, pr)
-    for px, py, rx, ry in [(78, 884, 24, 10), (122, 858, 20, 9), (170, 876, 22, 9),
-                           (214, 848, 18, 8), (252, 870, 20, 8)]:
-        cv.soft_shape(px, py, rx, ry, (252, 242, 220), 80, 1.6)
+    trail = [(46, 986), (92, 994), (140, 982), (188, 991), (236, 980),
+             (284, 966), (330, 946), (374, 926), (416, 909), (454, 899)]
+    for idx, (tx, ty) in enumerate(trail):
+        ax, ay = trail[max(idx - 1, 0)]
+        bx, by = trail[min(idx + 1, len(trail) - 1)]
+        hx, hy = bx - ax, by - ay
+        hl = math.hypot(hx, hy) or 1.0
+        hx, hy = hx / hl, hy / hl
+        side = 1.0 if idx % 2 == 0 else -1.0
+        ox, oy = tx - hy * 12.0 * side, ty + hx * 12.0 * side
+        prot = math.atan2(hy, hx) + math.pi + 0.20 * side
+        cv.soft_shape(ox, oy, 27, 16, (255, 241, 214), 70, 1.5)
+        draw_pawprint(cv, ox, oy, 16.0, prot, (255, 248, 230), 255)
     trail_crumbs = [(455, 865, 7, (214, 144, 62), 0.3), (420, 888, 5, (190, 116, 44), 1.1),
                     (392, 870, 6, (233, 172, 86), 0.7), (350, 900, 5, (170, 98, 38), 0.2),
                     (310, 884, 7, (220, 150, 70), 1.4), (270, 905, 5, (245, 196, 110), 0.9),
@@ -650,7 +659,8 @@ def draw_scene(cv):
     for x, y, s, col, rot in trail_crumbs:
         draw_crumb(cv, x, y, s, col, rot)
     tie = draw_croissant(cv)
-    rope = [tie, (472, 688), (452, 702), (432, 714), (412, 725), (397, 733)]
+    rope = [tie, (tie[0] - 32, tie[1] - 10), (tie[0] - 66, tie[1] - 2),
+            (434, 722), (411, 731), (396, 737)]
     draw_rope(cv, rope, 14, (216, 164, 92), (92, 56, 28))
     for pts in [[(178, 770), (135, 762), (105, 766)], [(170, 800), (125, 795), (95, 800)],
                 [(180, 832), (140, 828), (112, 834)], [(250, 872), (212, 870), (182, 876)],
